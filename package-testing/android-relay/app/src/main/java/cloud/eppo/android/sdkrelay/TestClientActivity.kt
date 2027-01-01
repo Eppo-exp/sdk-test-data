@@ -183,7 +183,7 @@ class TestClientActivity : ComponentActivity() {
     return EppoClient.Builder(API_KEY, application)
         .forceReinitialize(true)
         .ignoreCachedConfiguration(true)
-        .apiUrl(BuildConfig.EPPO_BASE_URL)
+        .apiBaseUrl(BuildConfig.EPPO_BASE_URL)
         .isGracefulMode(false) // Debug: surface exceptions
         .assignmentLogger(::assignmentLogger)
         .buildAndInitAsync()
