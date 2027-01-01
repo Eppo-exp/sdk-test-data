@@ -110,9 +110,10 @@ dependencies {
     // Version 4.12.1 also blocks the compromised eMudhra certificates.
     // Remove this when socket.io-client and the Eppo SDK ask for 4.12.1 or later.
     implementation(libs.okhttp) { because("GHSA-3cqm-mf7h-prrj and Okio GHSA-w33c-445m-f8w7") }
-    // The Compose 1.6 UI test library brings Guava 28.1. Remove this when it no longer does.
+    // The Compose 1.6 UI test library brings Guava 28.1.
+    // Remove this when it asks for 33.7.2 or later, or for no Guava.
     androidTestImplementation(libs.guava.android) {
-      because("GHSA-5mg8-w23w-74h3, GHSA-7g45-4rm6-3mm3 and the two Guava advisories below")
+      because("GHSA-5mg8-w23w-74h3, GHSA-7g45-4rm6-3mm3 and GHSA-xxph-c9ww-hj94, fixed in 33.7.2")
     }
 
     // Android lint and ktfmt have their own classpaths, which the root build file does not reach.
