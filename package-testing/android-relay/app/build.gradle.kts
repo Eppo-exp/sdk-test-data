@@ -103,4 +103,25 @@ dependencies {
         // Default implementation
         implementation(libs.eppo.android.sdk)
     }
+
+    constraints {
+        // socket.io-client 2.1.2 asks for OkHttp 3.12.12, and the Eppo SDK raises it only at run time.
+        // Remove this when socket.io-client asks for 4.9.2 or later.
+        implementation(libs.okhttp) { because("GHSA-3cqm-mf7h-prrj and Okio GHSA-w33c-445m-f8w7") }
+        // The Compose 1.6 UI test library brings Guava 28.1. Remove this when it no longer does.
+        androidTestImplementation(libs.guava.android) {
+            because("GHSA-5mg8-w23w-74h3, GHSA-7g45-4rm6-3mm3 and GHSA-xxph-c9ww-hj94, fixed in 33.7.2")
+        }
+
+        // Android lint and ktfmt have their own classpaths, which the root build file does not reach.
+        // Remove a line when the tool asks for the fixed version or later by itself.
+        "androidLintTool"(libs.guava) { because("GHSA-xxph-c9ww-hj94, fixed in 33.7.2") }
+        "androidLintTool"(libs.commons.lang3) { because("GHSA-j288-q9x7-2f5v, fixed in 3.18.0") }
+        "androidLintTool"(libs.httpclient) { because("GHSA-7r82-7xv7-xcpj, fixed in 4.5.13") }
+        "androidLintTool"(libs.bouncycastle.bcpkix) { because("GHSA-wg6q-6289-32hp, fixed in 1.84") }
+        "androidLintTool"(libs.bouncycastle.bcprov) {
+            because("GHSA-9pwp-9qqc-pr26, GHSA-cggx-vw4r-j93f and GHSA-qp49-qgx5-5m26, fixed in 1.85")
+        }
+        "ktfmt"(libs.guava) { because("GHSA-xxph-c9ww-hj94, fixed in 33.7.2") }
+    }
 }
