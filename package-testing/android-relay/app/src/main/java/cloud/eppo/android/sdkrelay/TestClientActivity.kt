@@ -42,7 +42,7 @@ class TestClientActivity : ComponentActivity() {
       val subjectKey: String,
       val assignmentType: String,
       val subjectAttributes: JSONObject,
-      val defaultValue: Any
+      val defaultValue: Any,
   )
 
   private val status = MutableLiveData<String>()
@@ -69,7 +69,9 @@ class TestClientActivity : ComponentActivity() {
     // Initialize the socket connection
     socketHandler = SocketHandler()
     socketHandler.setSocket(
-        host = BuildConfig.TEST_RUNNER_HOST, port = BuildConfig.TEST_RUNNER_PORT)
+        host = BuildConfig.TEST_RUNNER_HOST,
+        port = BuildConfig.TEST_RUNNER_PORT,
+    )
 
     // Set listeners
     socketHandler.socket.on("connect_error") { args -> handleConnectError(args) }
@@ -113,7 +115,8 @@ class TestClientActivity : ComponentActivity() {
             subjectKey = requestObj.getString("subjectKey"),
             assignmentType = requestObj.getString("assignmentType"),
             subjectAttributes = requestObj.getJSONObject("subjectAttributes"),
-            defaultValue = requestObj.get("defaultValue"))
+            defaultValue = requestObj.get("defaultValue"),
+        )
 
     // Ack function for responding to the server.
     val ack = args.last() as Ack
@@ -192,7 +195,7 @@ class TestClientActivity : ComponentActivity() {
   private fun getAssignmentFromClient(
       assignmentRequest: AssignmentRequest,
       client: EppoClient,
-      subject: Attributes
+      subject: Attributes,
   ): Any {
     return when (assignmentRequest.assignmentType) {
       "STRING" ->
@@ -200,28 +203,35 @@ class TestClientActivity : ComponentActivity() {
               assignmentRequest.flag,
               assignmentRequest.subjectKey,
               subject,
-              (assignmentRequest.defaultValue as String))
+              (assignmentRequest.defaultValue as String),
+          )
 
       "INTEGER" ->
           return client.getIntegerAssignment(
               assignmentRequest.flag,
               assignmentRequest.subjectKey,
               subject,
-              (assignmentRequest.defaultValue as Int))
+              (assignmentRequest.defaultValue as Int),
+          )
 
       "BOOLEAN" ->
           return client.getBooleanAssignment(
               assignmentRequest.flag,
               assignmentRequest.subjectKey,
               subject,
-              (assignmentRequest.defaultValue as Boolean))
+              (assignmentRequest.defaultValue as Boolean),
+          )
 
       "NUMERIC" -> {
         val defaultNumericValue =
             if (assignmentRequest.defaultValue is Int) assignmentRequest.defaultValue.toDouble()
             else (assignmentRequest.defaultValue as Double)
         return client.getDoubleAssignment(
-            assignmentRequest.flag, assignmentRequest.subjectKey, subject, defaultNumericValue)
+            assignmentRequest.flag,
+            assignmentRequest.subjectKey,
+            subject,
+            defaultNumericValue,
+        )
       }
 
       "JSON" -> {
@@ -229,7 +239,11 @@ class TestClientActivity : ComponentActivity() {
             objectMapper.readTree((assignmentRequest.defaultValue as JSONObject).toString())
         val jsonNodeResult =
             client.getJSONAssignment(
-                assignmentRequest.flag, assignmentRequest.subjectKey, subject, defaultValue)
+                assignmentRequest.flag,
+                assignmentRequest.subjectKey,
+                subject,
+                defaultValue,
+            )
 
         return jsonNodeResult
       }
@@ -250,7 +264,7 @@ class TestClientActivity : ComponentActivity() {
 fun TestClientScreen(
     status: LiveData<String>,
     assignmentLog: LiveData<String>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
   val statusString: String? by status.observeAsState()
   val assignmentLogText: String? by assignmentLog.observeAsState()
