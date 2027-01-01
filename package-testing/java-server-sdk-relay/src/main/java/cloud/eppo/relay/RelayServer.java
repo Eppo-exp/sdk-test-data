@@ -9,13 +9,17 @@ import cloud.eppo.api.BanditResult;
 import cloud.eppo.api.EppoValue;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
-
-import static spark.Spark.*;
+import java.util.concurrent.Executors;
 
 public class RelayServer {
     private static final Logger log = LoggerFactory.getLogger(RelayServer.class);
@@ -23,138 +27,147 @@ public class RelayServer {
     private static final Gson gsonWithNulls = new com.google.gson.GsonBuilder().serializeNulls().create();
     private static EppoClient eppoClient;
 
-    public static void main(String[] args) {
+    /** Handles a request body and returns the JSON response body. */
+    private interface Route {
+        String handle(String body);
+    }
+
+    public static void main(String[] args) throws IOException {
         String host = System.getenv().getOrDefault("SDK_RELAY_HOST", "localhost");
         int portNum = Integer.parseInt(System.getenv().getOrDefault("SDK_RELAY_PORT", "4000"));
         String apiKey = System.getenv().getOrDefault("EPPO_API_KEY", "test-api-key");
         String baseUrl = System.getenv().getOrDefault("EPPO_BASE_URL", "http://localhost:5000/api");
 
-        // Set Spark host and port
-        ipAddress(host);
-        port(portNum);
-
         // Initialize Eppo client
         initializeEppoClient(apiKey, baseUrl);
 
+        Map<String, Route> routes = new HashMap<>();
+
         // Health check endpoint
-        get("/", (req, res) -> {
-            res.type("application/json");
-            return "{\"status\":\"ok\"}";
-        });
+        routes.put("GET /", body -> "{\"status\":\"ok\"}");
 
         // SDK details endpoint
-        get("/sdk/details", (req, res) -> {
-            res.type("application/json");
+        routes.put("GET /sdk/details", body -> {
             JsonObject response = new JsonObject();
             response.addProperty("sdkName", "java-server-sdk");
-            response.addProperty("sdkVersion", "5.2.0"); // Must match build.gradle dependency version
+            response.addProperty("sdkVersion", "6.0.1"); // Must match build.gradle dependency version
             response.addProperty("supportsBandits", true);
             response.addProperty("supportsDynamicTyping", false);
             return gson.toJson(response);
         });
 
         // Assignment endpoint
-        post("/flags/v1/assignment", (req, res) -> {
-            res.type("application/json");
-            try {
-                AssignmentRequest assignmentReq = gson.fromJson(req.body(), AssignmentRequest.class);
+        routes.put("POST /flags/v1/assignment", body -> {
+            AssignmentRequest assignmentReq = gson.fromJson(body, AssignmentRequest.class);
 
-                Attributes attributes = parseAttributes(assignmentReq.subjectAttributes);
+            Attributes attributes = parseAttributes(assignmentReq.subjectAttributes);
 
-                Object result = getAssignment(assignmentReq, attributes);
+            Object result = getAssignment(assignmentReq, attributes);
 
-                JsonObject response = new JsonObject();
-                response.add("result", gson.toJsonTree(result));
-                return gson.toJson(response);
-            } catch (Exception e) {
-                log.error("Assignment failed for request: {}", req.body(), e);
-                res.status(500);
-                JsonObject error = new JsonObject();
-                error.addProperty("error", e.getMessage());
-                return gson.toJson(error);
-            }
+            JsonObject response = new JsonObject();
+            response.add("result", gson.toJsonTree(result));
+            return gson.toJson(response);
         });
 
         // Bandit action endpoint
-        post("/bandits/v1/action", (req, res) -> {
-            res.type("application/json");
-            try {
-                BanditRequest banditReq = gson.fromJson(req.body(), BanditRequest.class);
+        routes.put("POST /bandits/v1/action", body -> {
+            BanditRequest banditReq = gson.fromJson(body, BanditRequest.class);
 
-                // Parse subject attributes — preserve the explicit numeric/categorical
-                // separation from the test data. Values that are mistyped (e.g. a string
-                // in numericAttributes) are still placed in their declared section so the
-                // SDK handles the type coercion, not the relay.
-                Attributes subjectNumeric = new Attributes();
-                Attributes subjectCategorical = new Attributes();
-                if (banditReq.subjectAttributes != null) {
-                    if (banditReq.subjectAttributes.numericAttributes != null) {
-                        putAllAttributes(subjectNumeric, banditReq.subjectAttributes.numericAttributes);
-                    }
-                    if (banditReq.subjectAttributes.categoricalAttributes != null) {
-                        putAllAttributes(subjectCategorical, banditReq.subjectAttributes.categoricalAttributes);
-                    }
+            // Parse subject attributes — preserve the explicit numeric/categorical
+            // separation from the test data. Values that are mistyped (e.g. a string
+            // in numericAttributes) are still placed in their declared section so the
+            // SDK handles the type coercion, not the relay.
+            Attributes subjectNumeric = new Attributes();
+            Attributes subjectCategorical = new Attributes();
+            if (banditReq.subjectAttributes != null) {
+                if (banditReq.subjectAttributes.numericAttributes != null) {
+                    putAllAttributes(subjectNumeric, banditReq.subjectAttributes.numericAttributes);
                 }
-                ContextAttributes subjectAttrs = new ContextAttributes(subjectNumeric, subjectCategorical);
-
-                // Parse actions (sent as array of {actionKey, numericAttributes, categoricalAttributes})
-                BanditActions actions = new BanditActions();
-                if (banditReq.actions != null) {
-                    for (ActionEntry actionEntry : banditReq.actions) {
-                        Attributes actionNumeric = new Attributes();
-                        Attributes actionCategorical = new Attributes();
-                        if (actionEntry.numericAttributes != null) {
-                            putAllAttributes(actionNumeric, actionEntry.numericAttributes);
-                        }
-                        if (actionEntry.categoricalAttributes != null) {
-                            putAllAttributes(actionCategorical, actionEntry.categoricalAttributes);
-                        }
-                        actions.put(actionEntry.actionKey, new ContextAttributes(actionNumeric, actionCategorical));
-                    }
+                if (banditReq.subjectAttributes.categoricalAttributes != null) {
+                    putAllAttributes(subjectCategorical, banditReq.subjectAttributes.categoricalAttributes);
                 }
-
-                // Call getBanditAction
-                BanditResult banditResult = eppoClient.getBanditAction(
-                    banditReq.flag,
-                    banditReq.subjectKey,
-                    subjectAttrs,
-                    actions,
-                    banditReq.defaultValue
-                );
-
-                // Use a simple POJO so gsonWithNulls serializes action:null
-                Map<String, Object> resultObj = new HashMap<>();
-                resultObj.put("variation", banditResult.getVariation());
-                resultObj.put("action", banditResult.getAction());
-
-                Map<String, Object> response = new HashMap<>();
-                response.put("result", resultObj);
-                return gsonWithNulls.toJson(response);
-            } catch (Exception e) {
-                log.error("Bandit action failed for request: {}", req.body(), e);
-                res.status(500);
-                JsonObject error = new JsonObject();
-                error.addProperty("error", e.getMessage());
-                return gson.toJson(error);
             }
+            ContextAttributes subjectAttrs = new ContextAttributes(subjectNumeric, subjectCategorical);
+
+            // Parse actions (sent as array of {actionKey, numericAttributes, categoricalAttributes})
+            BanditActions actions = new BanditActions();
+            if (banditReq.actions != null) {
+                for (ActionEntry actionEntry : banditReq.actions) {
+                    Attributes actionNumeric = new Attributes();
+                    Attributes actionCategorical = new Attributes();
+                    if (actionEntry.numericAttributes != null) {
+                        putAllAttributes(actionNumeric, actionEntry.numericAttributes);
+                    }
+                    if (actionEntry.categoricalAttributes != null) {
+                        putAllAttributes(actionCategorical, actionEntry.categoricalAttributes);
+                    }
+                    actions.put(actionEntry.actionKey, new ContextAttributes(actionNumeric, actionCategorical));
+                }
+            }
+
+            // Call getBanditAction
+            BanditResult banditResult = eppoClient.getBanditAction(
+                banditReq.flag,
+                banditReq.subjectKey,
+                subjectAttrs,
+                actions,
+                banditReq.defaultValue
+            );
+
+            // Use a simple POJO so gsonWithNulls serializes action:null
+            Map<String, Object> resultObj = new HashMap<>();
+            resultObj.put("variation", banditResult.getVariation());
+            resultObj.put("action", banditResult.getAction());
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("result", resultObj);
+            return gsonWithNulls.toJson(response);
         });
 
         // Reset SDK endpoint
-        post("/sdk/reset", (req, res) -> {
-            res.type("application/json");
-            try {
-                initializeEppoClient(apiKey, baseUrl);
-                return "{}";
-            } catch (Exception e) {
-                log.error("SDK reset failed", e);
-                res.status(500);
-                JsonObject error = new JsonObject();
-                error.addProperty("error", e.getMessage());
-                return gson.toJson(error);
-            }
+        routes.put("POST /sdk/reset", body -> {
+            initializeEppoClient(apiKey, baseUrl);
+            return "{}";
         });
 
+        HttpServer server = HttpServer.create(new InetSocketAddress(host, portNum), 0);
+        server.createContext("/", exchange -> dispatch(exchange, routes));
+        server.setExecutor(Executors.newCachedThreadPool());
+        server.start();
+
         System.out.println("Eppo Java Server SDK Relay listening on " + host + ":" + portNum);
+    }
+
+    private static void dispatch(HttpExchange exchange, Map<String, Route> routes) throws IOException {
+        String key = exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath();
+        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        Route route = routes.get(key);
+        int status = 200;
+        String response;
+        if (route == null) {
+            status = 404;
+            response = errorJson("No route for " + key);
+        } else {
+            try {
+                response = route.handle(body);
+            } catch (Exception e) {
+                log.error("{} failed for request: {}", key, body, e);
+                status = 500;
+                response = errorJson(e.getMessage());
+            }
+        }
+
+        byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, bytes.length);
+        exchange.getResponseBody().write(bytes);
+        exchange.close();
+    }
+
+    private static String errorJson(String message) {
+        JsonObject error = new JsonObject();
+        error.addProperty("error", message);
+        return gson.toJson(error);
     }
 
     private static void initializeEppoClient(String apiKey, String baseUrl) {
