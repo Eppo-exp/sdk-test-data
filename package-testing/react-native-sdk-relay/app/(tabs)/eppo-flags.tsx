@@ -7,8 +7,6 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import React from 'react';
-import { TypeCompiler } from '@sinclair/typebox/compiler';
-import Code = TypeCompiler.Code;
 import EppoFlagKeyDump from '@/components/EppoFlagKeyDump';
 
 export default function EppoFlagsScreen() {

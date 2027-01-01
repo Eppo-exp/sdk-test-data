@@ -14,8 +14,8 @@ import { Platform } from 'react-native';
 
 interface IEppoClientProvider {
   waitForInitialization?: boolean;
-  children: JSX.Element;
-  loadingComponent?: JSX.Element;
+  children: React.JSX.Element;
+  loadingComponent?: React.JSX.Element;
 }
 
 const sdkKey = process.env.EXPO_PUBLIC_EPPO_SDK_KEY ?? '<YOUR-SDK-KEY>';
@@ -64,7 +64,7 @@ export default function EppoClientProvider({
   waitForInitialization = true,
   children,
   loadingComponent = <LoadingPlaceholder />,
-}: IEppoClientProvider): JSX.Element {
+}: IEppoClientProvider): React.JSX.Element {
   const [isInitialized, setIsInitialized] = useState(false);
 
   const banditLogger: IBanditLogger = useMemo(
