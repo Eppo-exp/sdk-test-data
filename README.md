@@ -7,7 +7,7 @@ SDK libraries are compliant with core application.
 
 ## Dependencies
 
-Node.JS v18, Jest v29, Typescript v4
+Node.JS v20 or later (CI uses v24), Jest v30, Typescript v6
 
 ## Usage
 

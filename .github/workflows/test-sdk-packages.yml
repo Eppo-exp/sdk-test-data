@@ -66,6 +66,10 @@ jobs:
 
   test-ruby-sdk:
     runs-on: ${{ matrix.platform == 'linux' && 'ubuntu-latest' || matrix.platform == 'macos' && 'macos-13' || matrix.platform == 'windows' && 'windows-latest' }}
+    env:
+      # Ruby 3.2 built with GCC 15 (the ubuntu-26.04 image) has no HAVE_STDBOOL_H,
+      # so bindgen stops on `bool` in the Ruby headers. eppo-multiplatform sets the same flag.
+      BINDGEN_EXTRA_CLANG_ARGS: '-include stdbool.h'
     strategy:
       fail-fast: false
       matrix:

@@ -25,5 +25,9 @@ dependencyResolutionManagement {
 rootProject.name = "Eppo SDK Relay"
 include(":app")
 
-include(":android-sdk")
-project(":android-sdk").projectDir = File("tmp/eppo")
+// build-and-run.sh clones the SDK here. Gradle 9 rejects a project directory that does not exist.
+val androidSdkDir = settingsDir.resolve("tmp/eppo")
+if (androidSdkDir.isDirectory) {
+    include(":android-sdk")
+    project(":android-sdk").projectDir = androidSdkDir
+}

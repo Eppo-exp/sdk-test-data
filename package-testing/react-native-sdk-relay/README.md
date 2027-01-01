@@ -4,6 +4,8 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
 ## Get started
 
+Expo 58 needs Node 22.13 or later (22.x), 24.3 or later (24.x), or 26 or later.
+
 1. Install dependencies
 
    ```bash
