@@ -1,7 +1,7 @@
 [versions]
 agp = "9.5.3"
 androidSdk = "4.4.0"
-jacksonDatabind = "2.18.11"
+jacksonDatabind = "2.21.10"
 kotlin = "2.5.0"
 ktfmt = "0.29.0"
 coreKtx = "1.13.1"
