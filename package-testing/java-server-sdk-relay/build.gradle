@@ -16,6 +16,14 @@ dependencies {
     // Eppo Server SDK
     implementation 'cloud.eppo:eppo-server-sdk:6.0.1'
 
+    constraints {
+        // eppo-server-sdk 6.0.1 asks for Jackson 2.22.4, so the relay runs the SDK with a newer
+        // Jackson than the SDK brings. Remove this when the relay uses eppo-server-sdk 6.0.2.
+        implementation('com.fasterxml.jackson.core:jackson-databind:2.23.1') {
+            because 'GHSA-qfgh-52x5-cx93, GHSA-x6mh-m44j-q5vw, GHSA-wvjw-39xc-4jxc, GHSA-6rrf-47c2-6jh9'
+        }
+    }
+
     // Gson for JSON serialization
     implementation 'com.google.code.gson:gson:2.15.0'
 
