@@ -1,6 +1,6 @@
 module github.com/eppo/go-sdk-relay
 
-go 1.23.1
+go 1.27.5
 
 require github.com/Eppo-exp/golang-sdk/v6 v6.1.0
 
